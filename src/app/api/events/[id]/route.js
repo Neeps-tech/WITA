@@ -12,7 +12,7 @@ export async function PUT(request, { params }) {
     }
 
     const payload = await request.json();
-    const updated = await updateEvent(params.id, payload);
+    const updated = await updateEvent((await params).id, payload);
     return NextResponse.json({ item: updated });
   } catch (error) {
     return NextResponse.json(
@@ -29,7 +29,7 @@ export async function DELETE(_request, { params }) {
       return unauthorized;
     }
 
-    const deleted = await deleteEvent(params.id);
+    const deleted = await deleteEvent((await params).id);
     return NextResponse.json({ item: deleted });
   } catch (error) {
     return NextResponse.json(

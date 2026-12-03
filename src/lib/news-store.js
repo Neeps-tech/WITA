@@ -1,8 +1,5 @@
-import { promises as fs } from "fs";
-import path from "path";
 import crypto from "crypto";
-
-const NEWS_FILE = path.join(process.cwd(), "data", "news.json");
+import { deleteRow, findRow, insertRow, listColumn, listRows, updateRow } from "@/lib/db";
 
 function normalizeText(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -36,18 +33,18 @@ function makeSlug(value) {
   return `news-${Date.now()}`;
 }
 
-function ensureUniqueSlug(slug, items, excludeId) {
+async function ensureUniqueSlug(slug, excludeId) {
+  const taken = new Set(
+    (await listColumn("news", "slug"))
+      .filter((item) => !excludeId || item.id !== excludeId)
+      .map((item) => item.slug)
+  );
+
   const base = makeSlug(slug);
   let candidate = base;
   let counter = 2;
 
-  while (
-    items.some(
-      (item) =>
-        normalizeText(item.slug) === candidate &&
-        (!excludeId || normalizeText(item.id) !== normalizeText(excludeId))
-    )
-  ) {
+  while (taken.has(candidate)) {
     candidate = `${base}-${counter}`;
     counter += 1;
   }
@@ -55,27 +52,8 @@ function ensureUniqueSlug(slug, items, excludeId) {
   return candidate;
 }
 
-async function readNewsRaw() {
-  try {
-    const raw = await fs.readFile(NEWS_FILE, "utf-8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    if (error?.code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
-}
-
-async function writeNewsRaw(items) {
-  const dir = path.dirname(NEWS_FILE);
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(NEWS_FILE, JSON.stringify(items, null, 2), "utf-8");
-}
-
 export async function listNews() {
-  return readNewsRaw();
+  return listRows("news");
 }
 
 export async function getNewsBySlug(slug) {
@@ -83,8 +61,7 @@ export async function getNewsBySlug(slug) {
   if (!target) {
     return null;
   }
-  const items = await readNewsRaw();
-  return items.find((item) => normalizeText(item.slug) === target) || null;
+  return findRow("news", "slug", target);
 }
 
 export async function createNews(payload) {
@@ -102,13 +79,11 @@ export async function createNews(payload) {
     throw new Error("Summary is required.");
   }
 
-  const current = await readNewsRaw();
   const createdAt = new Date().toISOString();
-  const slug = ensureUniqueSlug(payload?.slug || title, current);
 
-  const record = {
+  return insertRow("news", {
     id: crypto.randomUUID(),
-    slug,
+    slug: await ensureUniqueSlug(payload?.slug || title),
     date,
     category,
     title,
@@ -116,11 +91,7 @@ export async function createNews(payload) {
     excerpt,
     createdAt,
     updatedAt: createdAt
-  };
-
-  const next = [record, ...current];
-  await writeNewsRaw(next);
-  return record;
+  });
 }
 
 export async function updateNews(id, payload) {
@@ -129,43 +100,37 @@ export async function updateNews(id, payload) {
     throw new Error("News id is required.");
   }
 
-  const current = await readNewsRaw();
-  const index = current.findIndex((item) => item.id === recordId);
-
-  if (index === -1) {
+  const existing = await findRow("news", "id", recordId);
+  if (!existing) {
     throw new Error("News item not found.");
   }
 
-  const existing = current[index];
   const title = normalizeText(payload?.title) || existing.title;
   const summary = normalizeText(payload?.summary) || existing.summary;
 
-  const updated = {
-    ...existing,
+  const updated = await updateRow("news", recordId, {
     title,
     summary,
     excerpt: normalizeText(payload?.excerpt) || existing.excerpt || "",
     category: normalizeText(payload?.category) || existing.category || "General",
     date: formatDate(payload?.date || existing.date),
-    slug: ensureUniqueSlug(payload?.slug || title || existing.slug, current, recordId),
+    slug: await ensureUniqueSlug(payload?.slug || title || existing.slug, recordId),
     updatedAt: new Date().toISOString()
-  };
+  });
 
-  const next = [...current];
-  next[index] = updated;
-  await writeNewsRaw(next);
+  if (!updated) {
+    throw new Error("News item not found.");
+  }
   return updated;
 }
 
 export async function deleteNews(id) {
   const recordId = normalizeText(id);
-  const current = await readNewsRaw();
-  const next = current.filter((item) => item.id !== recordId);
+  const removed = await deleteRow("news", recordId);
 
-  if (next.length === current.length) {
+  if (!removed) {
     throw new Error("News item not found.");
   }
 
-  await writeNewsRaw(next);
   return { id: recordId };
 }

@@ -1,17 +1,15 @@
 import crypto from "crypto";
 import path from "path";
 import { promises as fs } from "fs";
-import { readJsonArray, resolveDataFile, writeJsonArray } from "@/lib/json-store";
+import { deleteRow, insertRow, listRows } from "@/lib/db";
+import { GALLERY_BUCKET, getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 
-const GALLERY_FILE = resolveDataFile("gallery.json");
-const GALLERY_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "gallery");
+// Images go to the Supabase Storage "gallery" bucket when Supabase is configured,
+// otherwise to public/uploads/gallery for local development.
+const LOCAL_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "gallery");
 
 function normalizeText(value) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function byNewest(first, second) {
-  return new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
 }
 
 function safeBaseName(value) {
@@ -34,61 +32,83 @@ function splitNameAndExt(filename) {
   };
 }
 
-export async function listGalleryItems() {
-  const items = await readJsonArray(GALLERY_FILE);
-  return items.sort(byNewest);
-}
-
-export async function saveUploadedImage({ originalName, mimeType, size, bytes, caption }) {
-  await fs.mkdir(GALLERY_UPLOAD_DIR, { recursive: true });
-
-  const parsed = splitNameAndExt(originalName || "image");
-  const base = safeBaseName(parsed.name);
-  const extension = parsed.ext || ".jpg";
-  const filename = `${base}-${Date.now()}${extension}`;
-  const absolutePath = path.join(GALLERY_UPLOAD_DIR, filename);
-  const publicUrl = `/uploads/gallery/${filename}`;
-
-  await fs.writeFile(absolutePath, Buffer.from(bytes));
-
-  const current = await readJsonArray(GALLERY_FILE);
-  const now = new Date().toISOString();
-  const item = {
-    id: crypto.randomUUID(),
-    filename,
-    originalName: normalizeText(originalName) || filename,
-    url: publicUrl,
-    mimeType: normalizeText(mimeType) || "application/octet-stream",
-    size: Number(size) || 0,
-    caption: normalizeText(caption),
-    createdAt: now
-  };
-
-  const next = [item, ...current];
-  await writeJsonArray(GALLERY_FILE, next);
-  return item;
-}
-
-export async function deleteGalleryItem(id) {
-  const targetId = normalizeText(id);
-  const current = await readJsonArray(GALLERY_FILE);
-  const index = current.findIndex((item) => item.id === targetId);
-
-  if (index === -1) {
-    throw new Error("Gallery item not found.");
+async function storeFile(filename, bytes, mimeType) {
+  if (isSupabaseConfigured()) {
+    const storage = getSupabase().storage.from(GALLERY_BUCKET);
+    const { error } = await storage.upload(filename, Buffer.from(bytes), {
+      contentType: mimeType,
+      upsert: false
+    });
+    if (error) {
+      throw new Error(`Image upload failed: ${error.message}`);
+    }
+    return storage.getPublicUrl(filename).data.publicUrl;
   }
 
-  const [removed] = current.splice(index, 1);
-  await writeJsonArray(GALLERY_FILE, current);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Image storage is not configured: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  }
+  await fs.mkdir(LOCAL_UPLOAD_DIR, { recursive: true });
+  await fs.writeFile(path.join(LOCAL_UPLOAD_DIR, filename), Buffer.from(bytes));
+  return `/uploads/gallery/${filename}`;
+}
 
-  const filePath = path.join(GALLERY_UPLOAD_DIR, removed.filename);
+async function removeFile(filename) {
+  if (isSupabaseConfigured()) {
+    const { error } = await getSupabase().storage.from(GALLERY_BUCKET).remove([filename]);
+    if (error) {
+      throw new Error(`Image delete failed: ${error.message}`);
+    }
+    return;
+  }
+
   try {
-    await fs.unlink(filePath);
+    await fs.unlink(path.join(LOCAL_UPLOAD_DIR, path.basename(filename)));
   } catch (error) {
     if (error?.code !== "ENOENT") {
       throw error;
     }
   }
+}
 
+export async function listGalleryItems() {
+  return listRows("galleryItems");
+}
+
+export async function saveUploadedImage({ originalName, mimeType, size, bytes, caption }) {
+  const parsed = splitNameAndExt(originalName || "image");
+  const base = safeBaseName(parsed.name);
+  const extension = parsed.ext || ".jpg";
+  const filename = `${base}-${Date.now()}${extension}`;
+  const type = normalizeText(mimeType) || "application/octet-stream";
+
+  const url = await storeFile(filename, bytes, type);
+
+  try {
+    return await insertRow("galleryItems", {
+      id: crypto.randomUUID(),
+      filename,
+      originalName: normalizeText(originalName) || filename,
+      url,
+      mimeType: type,
+      size: Number(size) || 0,
+      caption: normalizeText(caption),
+      createdAt: new Date().toISOString()
+    });
+  } catch (error) {
+    // Don't leave an orphaned file if the database insert fails.
+    await removeFile(filename).catch(() => {});
+    throw error;
+  }
+}
+
+export async function deleteGalleryItem(id) {
+  const removed = await deleteRow("galleryItems", normalizeText(id));
+
+  if (!removed) {
+    throw new Error("Gallery item not found.");
+  }
+
+  await removeFile(removed.filename);
   return removed;
 }

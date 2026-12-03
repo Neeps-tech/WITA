@@ -1,14 +1,12 @@
 import crypto from "crypto";
-import { readJsonArray, resolveDataFile, writeJsonArray } from "@/lib/json-store";
-
-const EVENTS_FILE = resolveDataFile("events.json");
+import { deleteRow, findRow, insertRow, listRows, updateRow } from "@/lib/db";
 
 function normalizeText(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
 export async function listEvents() {
-  return readJsonArray(EVENTS_FILE);
+  return listRows("events");
 }
 
 export async function createEvent(payload) {
@@ -22,9 +20,8 @@ export async function createEvent(payload) {
     throw new Error("Day, month, title, schedule, and venue are required.");
   }
 
-  const current = await readJsonArray(EVENTS_FILE);
   const now = new Date().toISOString();
-  const record = {
+  return insertRow("events", {
     id: crypto.randomUUID(),
     day,
     month,
@@ -33,11 +30,7 @@ export async function createEvent(payload) {
     venue,
     createdAt: now,
     updatedAt: now
-  };
-
-  const next = [record, ...current];
-  await writeJsonArray(EVENTS_FILE, next);
-  return record;
+  });
 }
 
 export async function updateEvent(id, payload) {
@@ -46,39 +39,33 @@ export async function updateEvent(id, payload) {
     throw new Error("Event id is required.");
   }
 
-  const current = await readJsonArray(EVENTS_FILE);
-  const index = current.findIndex((item) => item.id === eventId);
-
-  if (index === -1) {
+  const existing = await findRow("events", "id", eventId);
+  if (!existing) {
     throw new Error("Event not found.");
   }
 
-  const existing = current[index];
-  const updated = {
-    ...existing,
+  const updated = await updateRow("events", eventId, {
     day: normalizeText(payload?.day) || existing.day,
     month: normalizeText(payload?.month) || existing.month,
     title: normalizeText(payload?.title) || existing.title,
     schedule: normalizeText(payload?.schedule) || existing.schedule,
     venue: normalizeText(payload?.venue) || existing.venue,
     updatedAt: new Date().toISOString()
-  };
+  });
 
-  const next = [...current];
-  next[index] = updated;
-  await writeJsonArray(EVENTS_FILE, next);
+  if (!updated) {
+    throw new Error("Event not found.");
+  }
   return updated;
 }
 
 export async function deleteEvent(id) {
   const eventId = normalizeText(id);
-  const current = await readJsonArray(EVENTS_FILE);
-  const next = current.filter((item) => item.id !== eventId);
+  const removed = await deleteRow("events", eventId);
 
-  if (next.length === current.length) {
+  if (!removed) {
     throw new Error("Event not found.");
   }
 
-  await writeJsonArray(EVENTS_FILE, next);
   return { id: eventId };
 }
