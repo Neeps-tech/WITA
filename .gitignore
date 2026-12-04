@@ -4,3 +4,5 @@ node_modules
 .env.*
 !.env.example
 .DS_Store
+# Local analytics fallback (dev only)
+data/page-views.json

@@ -1,15 +1,16 @@
-import SiteLayout from "@/components/wita/SiteLayout";
-import AdminDashboard from "@/components/wita/AdminDashboard";
+import AdminApp from "@/components/admin/AdminApp";
 import { requireAdminPageSession } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  await requireAdminPageSession();
+  const session = await requireAdminPageSession();
 
   return (
-    <SiteLayout>
-      <AdminDashboard />
-    </SiteLayout>
+    <AdminApp
+      userEmail={session?.user?.email || ""}
+      userRole={session?.user?.role || "admin"}
+      localBypass={Boolean(session?.localBypass)}
+    />
   );
 }

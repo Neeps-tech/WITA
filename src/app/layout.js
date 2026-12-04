@@ -1,5 +1,6 @@
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import PageviewTracker from "@/components/PageviewTracker";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -48,7 +49,10 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={`${playfair.variable} ${jakarta.variable}`}>{children}</body>
+      <body className={`${playfair.variable} ${jakarta.variable}`}>
+        {children}
+        <PageviewTracker />
+      </body>
     </html>
   );
 }

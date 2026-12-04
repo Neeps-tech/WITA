@@ -14,7 +14,8 @@ const TABLES = {
   events: { table: "events", file: "events.json" },
   contactMessages: { table: "contact_messages", file: "contact-messages.json" },
   newsletterSubscribers: { table: "newsletter_subscribers", file: "newsletter-subscribers.json" },
-  galleryItems: { table: "gallery_items", file: "gallery.json" }
+  galleryItems: { table: "gallery_items", file: "gallery.json" },
+  pageViews: { table: "page_views", file: "page-views.json" }
 };
 
 export class DuplicateError extends Error {
@@ -192,4 +193,40 @@ export async function listColumn(name, field) {
   const { data, error } = await getSupabase().from(table).select(`id, ${toSnake(field)}`);
   if (error) raise(error);
   return data.map(fromRow);
+}
+
+/**
+ * Rows created at or after `sinceIso`, oldest first, only the given camelCase columns.
+ * Pages through Supabase's 1,000-row response cap, up to `maxRows`.
+ */
+export async function listRowsSince(name, sinceIso, columns, { maxRows = 200000 } = {}) {
+  const { table, file } = resolve(name);
+  const since = new Date(sinceIso).getTime();
+
+  if (!isSupabaseConfigured()) {
+    const items = await readJsonArray(resolveDataFile(file));
+    return items
+      .filter((item) => new Date(item.createdAt).getTime() >= since)
+      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+      .slice(0, maxRows)
+      .map((item) => Object.fromEntries(columns.map((column) => [column, item[column]])));
+  }
+
+  const select = columns.map(toSnake).join(", ");
+  const pageSize = 1000;
+  const rows = [];
+
+  for (let from = 0; from < maxRows; from += pageSize) {
+    const { data, error } = await getSupabase()
+      .from(table)
+      .select(select)
+      .gte("created_at", new Date(since).toISOString())
+      .order("created_at", { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) raise(error);
+    rows.push(...data.map(fromRow));
+    if (data.length < pageSize) break;
+  }
+
+  return rows;
 }

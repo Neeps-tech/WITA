@@ -6,6 +6,8 @@ import { listContactMessages } from "@/lib/contact-store";
 import { listNewsletterSubscribers } from "@/lib/newsletter-store";
 import { listGalleryItems } from "@/lib/gallery-store";
 import { getBackendName } from "@/lib/db";
+import { isGoogleLoginConfigured, isPasswordLoginConfigured } from "@/lib/auth-options";
+import { listAdmins } from "@/lib/admin-users";
 
 export const dynamic = "force-dynamic";
 
@@ -75,20 +77,21 @@ export async function GET() {
         fn: async () => `Loaded ${(await listGalleryItems()).length} records`
       }),
       runCheck({
-        key: "oauth_config",
-        label: "OAuth Config",
+        key: "admin_login",
+        label: "Admin Login",
         fn: async () => {
           if (isLocalDevAdminBypassEnabled()) {
-            return "Local dev bypass enabled; OAuth credential check skipped";
+            return "Local dev bypass enabled; sign-in check skipped";
           }
-
-          const hasGoogleId = Boolean(process.env.GOOGLE_CLIENT_ID);
-          const hasGoogleSecret = Boolean(process.env.GOOGLE_CLIENT_SECRET);
-          const hasSecret = Boolean(process.env.NEXTAUTH_SECRET);
-          if (!hasGoogleId || !hasGoogleSecret || !hasSecret) {
-            throw new Error("Missing one or more OAuth environment variables.");
+          if (!isPasswordLoginConfigured()) {
+            throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and NEXTAUTH_SECRET.");
           }
-          return "Environment variables are configured";
+          const admins = (await listAdmins()).length;
+          if (admins === 0) {
+            throw new Error("No admins: set WITA_ADMIN_EMAILS.");
+          }
+          const google = isGoogleLoginConfigured() ? " + Google" : "";
+          return `Supabase password sign-in${google}; ${admins} admin(s)`;
         }
       })
     ]);

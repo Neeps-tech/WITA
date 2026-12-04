@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { deleteNews, updateNews } from "@/lib/news-store";
-import { requireAdminApiSession } from "@/lib/admin-auth";
+import { requireAdminApi } from "@/lib/admin-auth";
+import { logAdminEvent } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
 
 export async function PUT(request, { params }) {
   try {
-    const unauthorized = await requireAdminApiSession();
-    if (unauthorized) {
-      return unauthorized;
-    }
+    const { session, response } = await requireAdminApi();
+    if (response) return response;
 
     const payload = await request.json();
     const updated = await updateNews((await params).id, payload);
+    await logAdminEvent({ actor: session.user.email, action: "news.updated", target: updated.title, headers: request.headers });
     return NextResponse.json({ item: updated });
   } catch (error) {
     return NextResponse.json(
@@ -22,14 +22,13 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
   try {
-    const unauthorized = await requireAdminApiSession();
-    if (unauthorized) {
-      return unauthorized;
-    }
+    const { session, response } = await requireAdminApi();
+    if (response) return response;
 
     const deleted = await deleteNews((await params).id);
+    await logAdminEvent({ actor: session.user.email, action: "news.deleted", target: deleted.id, headers: request.headers });
     return NextResponse.json({ item: deleted });
   } catch (error) {
     return NextResponse.json(
