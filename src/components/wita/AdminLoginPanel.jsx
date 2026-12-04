@@ -1,49 +1,130 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "lucide-react";
 
-export default function AdminLoginPanel({ error, oauthReady = true, bypassEnabled = false }) {
-  const message =
-    error === "AccessDenied"
-      ? "Your account is authenticated, but not authorized for this admin portal."
-      : "";
+const PASSWORD_PROVIDER_ID = "supabase-password";
+
+function messageForError(code) {
+  if (!code) return "";
+  if (code === "CredentialsSignin") return "Incorrect email or password.";
+  if (code === "AccessDenied") return "This account is not authorized for the admin portal.";
+  return "Sign-in failed. Please try again.";
+}
+
+export default function AdminLoginPanel({
+  error,
+  passwordReady = true,
+  googleReady = false,
+  bypassEnabled = false
+}) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState(messageForError(error));
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setMessage("");
+
+    const result = await signIn(PASSWORD_PROVIDER_ID, { email, password, redirect: false });
+
+    if (result?.ok && !result.error) {
+      router.replace("/admin/dashboard");
+      router.refresh();
+      return;
+    }
+
+    setPassword("");
+    setMessage(messageForError(result?.error || "CredentialsSignin"));
+    setSubmitting(false);
+  }
+
+  const disabled = !passwordReady || submitting;
 
   return (
-    <section className="wita-admin-page">
-      <div className="container">
-        <div className="wita-page-head">
-          <p className="eyebrow">Admin Login</p>
-          <h1>Secure Admin Access</h1>
-          <p>Sign in with your approved OAuth account to access WITA admin tools.</p>
+    <main className="adm-login">
+      <div className="adm-panel adm-login-card">
+        <div className="adm-login-brand">
+          <img src="/images/wita-logo.png" alt="" />
+          <div>
+            <strong>WITA Admin</strong>
+            <span>Women In Tourism Africa</span>
+          </div>
         </div>
 
-        {bypassEnabled ? (
-          <p className="wita-inline-error">
-            Local development bypass is enabled. Admin OAuth checks are temporarily skipped on localhost.
-          </p>
-        ) : (
-          <div className="wita-admin-top-actions">
-            <Button
-              type="button"
-              disabled={!oauthReady}
-              onClick={() => signIn("google", { callbackUrl: "/admin/dashboard" })}
-            >
-              Continue With Google
-            </Button>
-          </div>
-        )}
+        <h1>Sign in</h1>
+        <p>Use your admin email and password.</p>
 
-        {!oauthReady && !bypassEnabled ? (
-          <p className="wita-inline-error">
-            OAuth is not configured yet. Update <code>.env.local</code> with real
-            values for <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>,
-            and <code>NEXTAUTH_SECRET</code>, then restart the dev server.
-          </p>
+        {message ? (
+          <div className="adm-alert" role="alert">
+            <AlertTriangle aria-hidden />
+            <div>{message}</div>
+          </div>
         ) : null}
 
-        {message ? <p className="wita-inline-error">{message}</p> : null}
+        {!passwordReady && !bypassEnabled ? (
+          <div className="adm-alert is-info">
+            <AlertTriangle aria-hidden />
+            <div>
+              Sign-in isn&apos;t configured on this server yet. Set <code>SUPABASE_URL</code>,{" "}
+              <code>SUPABASE_SERVICE_ROLE_KEY</code> and <code>NEXTAUTH_SECRET</code>.
+            </div>
+          </div>
+        ) : null}
+
+        <form className="adm-form" onSubmit={handleSubmit}>
+          <div className="adm-field">
+            <label htmlFor="admin-email">Email</label>
+            <input
+              id="admin-email"
+              className="adm-input"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={disabled}
+              required
+              autoFocus
+            />
+          </div>
+          <div className="adm-field">
+            <label htmlFor="admin-password">Password</label>
+            <input
+              id="admin-password"
+              className="adm-input"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={disabled}
+              required
+            />
+          </div>
+          <button type="submit" className="adm-btn is-primary" disabled={disabled} style={{ height: 40 }}>
+            {submitting ? "Signing in..." : "Sign in"}
+          </button>
+          {googleReady ? (
+            <button
+              type="button"
+              className="adm-btn"
+              onClick={() => signIn("google", { callbackUrl: "/admin/dashboard" })}
+              disabled={submitting}
+              style={{ height: 40 }}
+            >
+              Continue with Google
+            </button>
+          ) : null}
+        </form>
+
+        <p className="adm-login-foot">
+          <a href="/">← Back to website</a>
+        </p>
       </div>
-    </section>
+    </main>
   );
 }

@@ -61,6 +61,21 @@ create table if not exists public.gallery_items (
   created_at     timestamptz not null default now()
 );
 
+-- First-party, cookieless page-view analytics. visitor_hash is a daily-rotating
+-- one-way hash (no IP addresses or user agents are stored).
+create table if not exists public.page_views (
+  id             bigint generated always as identity primary key,
+  path           text not null,
+  referrer_host  text not null default '',
+  country        text not null default '',
+  device         text not null default '',
+  browser        text not null default '',
+  visitor_hash   text not null,
+  created_at     timestamptz not null default now()
+);
+
+create index if not exists page_views_created_at_idx on public.page_views (created_at desc);
+
 create index if not exists news_created_at_idx             on public.news (created_at desc);
 create index if not exists events_created_at_idx           on public.events (created_at desc);
 create index if not exists contact_messages_created_at_idx on public.contact_messages (created_at desc);
@@ -79,18 +94,19 @@ alter table public.events                 enable row level security;
 alter table public.contact_messages       enable row level security;
 alter table public.newsletter_subscribers enable row level security;
 alter table public.gallery_items          enable row level security;
+alter table public.page_views             enable row level security;
 
 -- Newer Supabase projects don't grant API roles access to tables created in SQL.
 -- Only the server's service role (the secret key) gets access; anon/authenticated get none
 -- (Supabase's defaults give them TRUNCATE etc., which bypasses RLS, so revoke everything).
 revoke all
   on public.news, public.events, public.contact_messages,
-     public.newsletter_subscribers, public.gallery_items
+     public.newsletter_subscribers, public.gallery_items, public.page_views
   from anon, authenticated;
 
 grant select, insert, update, delete
   on public.news, public.events, public.contact_messages,
-     public.newsletter_subscribers, public.gallery_items
+     public.newsletter_subscribers, public.gallery_items, public.page_views
   to service_role;
 
 -- ---------------------------------------------------------------------------
