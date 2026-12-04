@@ -12,6 +12,31 @@ Note:
 - The project is tested on Node 22 LTS.
 - On newer Node versions (for example Node 26), startup now warns but still continues.
 
+## Database (Supabase)
+All site data (news, events, gallery, contact messages, newsletter subscribers) is stored in
+Supabase Postgres, and gallery images in Supabase Storage. The API routes talk to Supabase
+server-side with the service-role key; the browser never touches the database directly.
+
+One-time setup:
+1. Create a free project at https://supabase.com.
+2. In the dashboard, open **SQL Editor → New query**, paste the contents of
+   `supabase/schema.sql`, and click **Run**. This creates the tables, locks them down with
+   Row Level Security, and creates the public `gallery` storage bucket.
+3. From **Project Settings → API**, copy the Project URL and the `service_role` key into
+   `.env.local` as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+4. Import the existing content from `data/*.json`:
+   - `npm run db:seed`
+5. Add the same two variables in Netlify: **Site configuration → Environment variables**.
+
+Local fallback: if the Supabase variables are not set, local dev reads and writes the
+`data/*.json` files instead. In production that fallback refuses writes (Netlify's filesystem
+doesn't persist), and the admin **API Health** panel shows the Database check as down.
+
+Code layout:
+- `src/lib/supabase.js` – server-only Supabase client
+- `src/lib/db.js` – table gateway (Supabase or JSON fallback, camelCase ↔ snake_case)
+- `src/lib/*-store.js` – validation and business rules per resource
+
 ## Admin dashboard
 The admin portal is now a single control center with a side menu:
 - KPI Dashboard

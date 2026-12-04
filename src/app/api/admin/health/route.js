@@ -5,6 +5,7 @@ import { listEvents } from "@/lib/events-store";
 import { listContactMessages } from "@/lib/contact-store";
 import { listNewsletterSubscribers } from "@/lib/newsletter-store";
 import { listGalleryItems } from "@/lib/gallery-store";
+import { getBackendName } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,19 @@ export async function GET() {
     }
 
     const checks = await Promise.all([
+      runCheck({
+        key: "database",
+        label: "Database",
+        fn: async () => {
+          if (getBackendName() === "supabase") {
+            return "Connected to Supabase";
+          }
+          if (process.env.NODE_ENV === "production") {
+            throw new Error("Supabase is not configured; data cannot be saved in production.");
+          }
+          return "Using local JSON files (development fallback)";
+        }
+      }),
       runCheck({
         key: "news_api",
         label: "News Data API",

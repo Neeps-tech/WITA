@@ -12,14 +12,19 @@
     "dev:clean": "rm -rf .next && node ./node_modules/next/dist/bin/next dev",
     "build": "node ./node_modules/next/dist/bin/next build",
     "start": "node ./node_modules/next/dist/bin/next start",
-    "lint": "node ./node_modules/next/dist/bin/next lint"
+    "lint": "node ./node_modules/next/dist/bin/next lint",
+    "db:seed": "node --env-file=.env.local ./scripts/seed-supabase.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.460.0",
-    "next": "14.2.10",
+    "next": "^15.5.29",
     "next-auth": "^4.24.7",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "overrides": {
+    "postcss": "^8.5.34"
   }
 }

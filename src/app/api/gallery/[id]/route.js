@@ -11,7 +11,7 @@ export async function DELETE(_request, { params }) {
       return unauthorized;
     }
 
-    const removed = await deleteGalleryItem(params.id);
+    const removed = await deleteGalleryItem((await params).id);
     return NextResponse.json({ item: removed });
   } catch (error) {
     return NextResponse.json(

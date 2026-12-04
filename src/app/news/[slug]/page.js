@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
 
 export default async function NewsDetailPage({ params }) {
-  const item = await getNewsBySlug(params.slug);
+  const item = await getNewsBySlug((await params).slug);
 
   if (!item) {
     notFound();

@@ -8,6 +8,7 @@ import { isLocalDevAdminBypassEnabled } from "@/lib/admin-auth";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLoginPage({ searchParams }) {
+  const query = await searchParams;
   const bypassEnabled = isLocalDevAdminBypassEnabled();
   const session = await getServerSession(authOptions);
   const email = session?.user?.email || "";
@@ -29,7 +30,7 @@ export default async function AdminLoginPage({ searchParams }) {
   return (
     <SiteLayout>
       <AdminLoginPanel
-        error={searchParams?.error || ""}
+        error={query?.error || ""}
         oauthReady={oauthReady}
         bypassEnabled={bypassEnabled}
       />

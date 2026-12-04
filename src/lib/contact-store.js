@@ -1,7 +1,5 @@
 import crypto from "crypto";
-import { readJsonArray, resolveDataFile, writeJsonArray } from "@/lib/json-store";
-
-const CONTACT_FILE = resolveDataFile("contact-messages.json");
+import { insertRow, listRows } from "@/lib/db";
 
 function normalizeText(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -11,13 +9,8 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function byNewest(first, second) {
-  return new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
-}
-
 export async function listContactMessages() {
-  const items = await readJsonArray(CONTACT_FILE);
-  return items.sort(byNewest);
+  return listRows("contactMessages");
 }
 
 export async function createContactMessage(payload) {
@@ -35,21 +28,17 @@ export async function createContactMessage(payload) {
   if (!message) {
     throw new Error("Message is required.");
   }
+  if (fullName.length > 200 || organization.length > 200 || message.length > 5000) {
+    throw new Error("Message is too long.");
+  }
 
-  const current = await readJsonArray(CONTACT_FILE);
-  const now = new Date().toISOString();
-
-  const record = {
+  return insertRow("contactMessages", {
     id: crypto.randomUUID(),
     fullName,
     email,
     organization,
     message,
     source: "contact-form",
-    createdAt: now
-  };
-
-  const next = [record, ...current];
-  await writeJsonArray(CONTACT_FILE, next);
-  return record;
+    createdAt: new Date().toISOString()
+  });
 }
