@@ -49,51 +49,43 @@ The site records its own cookieless page views (no third-party service, no cooki
 
 ## Admin dashboard
 The admin portal (`/admin/dashboard`) has a sidebar with:
-- Overview (website analytics + latest messages)
-- Messages (contact form submissions, reply by email, CSV export)
-- Subscribers (newsletter list, copy emails, CSV export)
-- News, Events and Gallery (create, edit, delete)
-- System status (live health checks)
+- **Overview**: website analytics + latest messages
+- **Messages**: contact form submissions (search, reply by email, CSV export)
+- **Subscribers**: newsletter list (search, copy emails, CSV export)
+- **News, Events, Gallery**: create, edit, delete
+- **Account**: change password, sign out of all devices
+- **Team**: owners invite/remove admins
+- **Activity log**: sign-ins, failed attempts, security events and content changes
+- **System status**: live health checks
 
-Route:
-- `/admin/dashboard`
+## Admin sign-in & security
+Admins sign in with email + password checked by **Supabase Auth**. To get in, an account must be a
+**confirmed** Supabase user **and** be on the admin roster:
+- **Owners**: emails in `WITA_ADMIN_EMAILS` (can only be changed in the site config).
+- **Admins**: added by an owner on the **Team** page (stored in the `admin_users` table). They get an
+  email with a link to set their password. Owners can re-send it or remove access.
 
-## Admin sign-in
-Admins sign in with an email and password checked by **Supabase Auth**. To be let in, an account must:
-1. exist as a **confirmed** user in Supabase (**Authentication → Users → Add user**), and
-2. be listed in `WITA_ADMIN_EMAILS`.
+How it works:
+- Sessions are signed next-auth cookies that last 8 hours. Every admin request re-checks the roster and
+  a per-admin session version, so removing someone, changing/resetting a password or using
+  **Sign out of all devices** ends existing sessions immediately.
+- **Forgot password** (`/admin/forgot-password`) emails a Supabase reset link to
+  `/admin/reset-password`. It answers the same way for any email and sends at most 3 per hour.
+- Passwords need 12+ characters, three character types, and can't contain the email address.
+- **Lockout**: 5 failed sign-ins for an email or IP lock sign-in for 15 minutes.
+- Every security event and content change is written to `admin_audit_log` (shown on **Activity log**).
+- Security headers are set for the whole site (frame blocking, HSTS, nosniff, referrer and permissions
+  policies). Admin pages and APIs are also `noindex` and `no-store`.
+- Google sign-in is optional: it only appears when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
 
-The session itself is a signed next-auth cookie that lasts 8 hours. Removing an email from
-`WITA_ADMIN_EMAILS` (or deleting the Supabase user) blocks new sign-ins. Because nobody needs to
-sign up on this site, turn off **Authentication → Sign In / Providers → Allow new users to sign up**.
-
-Google sign-in is optional: it only appears when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
-
-Protected pages:
-- `/admin`
-- `/admin/dashboard`
-- `/admin/news` (redirects to `/admin/dashboard`)
-
-Protected APIs:
-- `GET /api/admin/dashboard`
-- `GET /api/admin/health`
-- `GET /api/contact-messages`
-- `GET /api/newsletter-subscribers`
-- `POST /api/news`
-- `PUT /api/news/:id`
-- `DELETE /api/news/:id`
-- `POST /api/events`
-- `PUT /api/events/:id`
-- `DELETE /api/events/:id`
-- `GET /api/gallery`
-- `POST /api/gallery/upload`
-- `DELETE /api/gallery/:id`
-
-Public APIs used by website pages/forms:
-- `GET /api/news`
-- `GET /api/events`
-- `POST /api/contact-messages`
-- `POST /api/newsletter-subscribers`
+Supabase Auth settings this relies on (**Authentication → URL Configuration / Sign In / Providers**):
+- **Site URL**: the live site address (currently `https://phenomenal-babka-c3854f.netlify.app`;
+  change it when the custom domain points to Netlify).
+- **Redirect URLs**: the live site, `https://*--phenomenal-babka-c3854f.netlify.app/**` (deploy previews)
+  and the localhost ports you develop on, each ending in `/**`.
+- **Allow new users to sign up**: off.
+- **Emails**: Supabase's built-in sender only delivers to members of your Supabase team and only a few
+  per hour. Set up custom SMTP (**Authentication → Emails → SMTP Settings**) before inviting other admins.
 
 ## Localhost bypass (temporary)
 If you need to work locally before sign-in is configured, you can bypass admin auth checks only in local dev:
