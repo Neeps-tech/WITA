@@ -80,6 +80,19 @@ alter table public.contact_messages       enable row level security;
 alter table public.newsletter_subscribers enable row level security;
 alter table public.gallery_items          enable row level security;
 
+-- Newer Supabase projects don't grant API roles access to tables created in SQL.
+-- Only the server's service role (the secret key) gets access; anon/authenticated get none
+-- (Supabase's defaults give them TRUNCATE etc., which bypasses RLS, so revoke everything).
+revoke all
+  on public.news, public.events, public.contact_messages,
+     public.newsletter_subscribers, public.gallery_items
+  from anon, authenticated;
+
+grant select, insert, update, delete
+  on public.news, public.events, public.contact_messages,
+     public.newsletter_subscribers, public.gallery_items
+  to service_role;
+
 -- ---------------------------------------------------------------------------
 -- Storage bucket for gallery images (publicly readable, writes via service role)
 -- ---------------------------------------------------------------------------
