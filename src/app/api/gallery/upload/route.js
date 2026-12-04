@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { saveUploadedImage } from "@/lib/gallery-store";
-import { requireAdminApiSession } from "@/lib/admin-auth";
+import { requireAdminApi } from "@/lib/admin-auth";
+import { logAdminEvent } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   try {
-    const unauthorized = await requireAdminApiSession();
-    if (unauthorized) {
-      return unauthorized;
-    }
+    const { session, response } = await requireAdminApi();
+    if (response) return response;
 
     const formData = await request.formData();
     const file = formData.get("file");
@@ -47,6 +46,7 @@ export async function POST(request) {
       caption: typeof caption === "string" ? caption : ""
     });
 
+    await logAdminEvent({ actor: session.user.email, action: "gallery.uploaded", target: created.originalName, headers: request.headers });
     return NextResponse.json({ item: created }, { status: 201 });
   } catch (error) {
     return NextResponse.json(

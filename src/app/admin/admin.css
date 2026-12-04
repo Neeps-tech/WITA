@@ -184,6 +184,22 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.adm-user:hover {
+  background: var(--adm-side-2);
+}
+
+.adm-user-role {
+  display: block;
+  font-size: 11px;
+  color: var(--adm-side-muted);
 }
 
 .adm-avatar {
@@ -200,6 +216,8 @@
 }
 
 .adm-user-email {
+  display: block;
+  max-width: 160px;
   font-size: 12px;
   color: var(--adm-side-text);
   overflow: hidden;
@@ -1357,4 +1375,96 @@
   .adm-hide-sm {
     display: none;
   }
+}
+
+/* ---------- Account & security ---------- */
+
+.adm-link {
+  color: var(--adm-accent-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.adm-link:hover {
+  text-decoration: underline;
+}
+
+.adm-alert.is-success {
+  border-color: #abefc6;
+  background: var(--adm-good-soft);
+  color: var(--adm-good);
+}
+
+.adm-input-wrap {
+  position: relative;
+}
+
+.adm-input-wrap .adm-input {
+  padding-right: 42px;
+}
+
+.adm-input-addon {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.adm-rules {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.adm-rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-rules svg {
+  width: 13px;
+  height: 13px;
+  color: var(--adm-border-strong);
+}
+
+.adm-rules li.is-met {
+  color: var(--adm-good);
+}
+
+.adm-rules li.is-met svg {
+  color: var(--adm-good);
+}
+
+.adm-dl {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.adm-dl dt {
+  color: var(--adm-muted);
+}
+
+.adm-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.adm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--adm-good);
+  flex-shrink: 0;
+}
+
+.adm-dot.is-bad {
+  background: var(--adm-bad);
 }

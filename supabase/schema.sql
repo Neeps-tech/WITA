@@ -76,6 +76,32 @@ create table if not exists public.page_views (
 
 create index if not exists page_views_created_at_idx on public.page_views (created_at desc);
 
+-- Admin roster. Emails in WITA_ADMIN_EMAILS are always owners; others are added from the
+-- admin Team page. session_version is bumped to sign an admin out everywhere.
+create table if not exists public.admin_users (
+  email            text primary key,
+  name             text not null default '',
+  role             text not null default 'admin' check (role in ('owner', 'admin')),
+  session_version  integer not null default 1,
+  invited_by       text not null default '',
+  created_at       timestamptz not null default now()
+);
+
+-- Security / activity log for the admin area (sign-ins, password changes, content edits).
+create table if not exists public.admin_audit_log (
+  id          bigint generated always as identity primary key,
+  actor       text not null default '',
+  action      text not null,
+  target      text not null default '',
+  details     jsonb not null default '{}'::jsonb,
+  ip          text not null default '',
+  user_agent  text not null default '',
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists admin_audit_log_created_at_idx on public.admin_audit_log (created_at desc);
+create index if not exists admin_audit_log_action_idx on public.admin_audit_log (action, created_at desc);
+
 create index if not exists news_created_at_idx             on public.news (created_at desc);
 create index if not exists events_created_at_idx           on public.events (created_at desc);
 create index if not exists contact_messages_created_at_idx on public.contact_messages (created_at desc);
@@ -95,18 +121,22 @@ alter table public.contact_messages       enable row level security;
 alter table public.newsletter_subscribers enable row level security;
 alter table public.gallery_items          enable row level security;
 alter table public.page_views             enable row level security;
+alter table public.admin_users            enable row level security;
+alter table public.admin_audit_log        enable row level security;
 
 -- Newer Supabase projects don't grant API roles access to tables created in SQL.
 -- Only the server's service role (the secret key) gets access; anon/authenticated get none
 -- (Supabase's defaults give them TRUNCATE etc., which bypasses RLS, so revoke everything).
 revoke all
   on public.news, public.events, public.contact_messages,
-     public.newsletter_subscribers, public.gallery_items, public.page_views
+     public.newsletter_subscribers, public.gallery_items, public.page_views,
+     public.admin_users, public.admin_audit_log
   from anon, authenticated;
 
 grant select, insert, update, delete
   on public.news, public.events, public.contact_messages,
-     public.newsletter_subscribers, public.gallery_items, public.page_views
+     public.newsletter_subscribers, public.gallery_items, public.page_views,
+     public.admin_users, public.admin_audit_log
   to service_role;
 
 -- ---------------------------------------------------------------------------

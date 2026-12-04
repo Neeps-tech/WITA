@@ -6,5 +6,11 @@ export const dynamic = "force-dynamic";
 export default async function AdminDashboardPage() {
   const session = await requireAdminPageSession();
 
-  return <AdminApp userEmail={session?.user?.email || ""} localBypass={Boolean(session?.localBypass)} />;
+  return (
+    <AdminApp
+      userEmail={session?.user?.email || ""}
+      userRole={session?.user?.role || "admin"}
+      localBypass={Boolean(session?.localBypass)}
+    />
+  );
 }

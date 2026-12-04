@@ -6,11 +6,8 @@ import { listContactMessages } from "@/lib/contact-store";
 import { listNewsletterSubscribers } from "@/lib/newsletter-store";
 import { listGalleryItems } from "@/lib/gallery-store";
 import { getBackendName } from "@/lib/db";
-import {
-  getAdminAllowlist,
-  isGoogleLoginConfigured,
-  isPasswordLoginConfigured
-} from "@/lib/auth-options";
+import { isGoogleLoginConfigured, isPasswordLoginConfigured } from "@/lib/auth-options";
+import { listAdmins } from "@/lib/admin-users";
 
 export const dynamic = "force-dynamic";
 
@@ -89,12 +86,12 @@ export async function GET() {
           if (!isPasswordLoginConfigured()) {
             throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and NEXTAUTH_SECRET.");
           }
-          const admins = getAdminAllowlist().length;
+          const admins = (await listAdmins()).length;
           if (admins === 0) {
-            throw new Error("WITA_ADMIN_EMAILS is empty, so nobody can sign in.");
+            throw new Error("No admins: set WITA_ADMIN_EMAILS.");
           }
           const google = isGoogleLoginConfigured() ? " + Google" : "";
-          return `Supabase password sign-in${google}; ${admins} allowlisted admin(s)`;
+          return `Supabase password sign-in${google}; ${admins} admin(s)`;
         }
       })
     ]);

@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import {
   Activity,
   CalendarDays,
+  CircleUser,
   ExternalLink,
   Images,
   Inbox,
@@ -12,6 +13,8 @@ import {
   LogOut,
   Menu,
   Newspaper,
+  ScrollText,
+  ShieldCheck,
   Users
 } from "lucide-react";
 import { Toasts, cx } from "@/components/admin/ui";
@@ -25,6 +28,7 @@ import {
   SystemSection,
   api
 } from "@/components/admin/sections";
+import { AccountSection, ActivitySection, TeamSection } from "@/components/admin/security-sections";
 
 const NAV = [
   { group: null, items: [{ key: "overview", label: "Overview", icon: LayoutDashboard }] },
@@ -43,7 +47,15 @@ const NAV = [
       { key: "gallery", label: "Gallery", icon: Images }
     ]
   },
-  { group: "System", items: [{ key: "system", label: "System status", icon: Activity }] }
+  {
+    group: "Settings",
+    items: [
+      { key: "account", label: "Account", icon: CircleUser },
+      { key: "team", label: "Team", icon: ShieldCheck },
+      { key: "activity", label: "Activity log", icon: ScrollText },
+      { key: "system", label: "System status", icon: Activity }
+    ]
+  }
 ];
 
 const SECTIONS = {
@@ -53,7 +65,10 @@ const SECTIONS = {
   news: NewsSection,
   events: EventsSection,
   gallery: GallerySection,
-  system: SystemSection
+  system: SystemSection,
+  account: AccountSection,
+  team: TeamSection,
+  activity: ActivitySection
 };
 
 function sectionFromHash() {
@@ -62,7 +77,7 @@ function sectionFromHash() {
   return SECTIONS[key] ? key : "overview";
 }
 
-export default function AdminApp({ userEmail, localBypass = false }) {
+export default function AdminApp({ userEmail, userRole = "admin", localBypass = false }) {
   const [section, setSection] = useState("overview");
   const [navOpen, setNavOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
@@ -122,6 +137,7 @@ export default function AdminApp({ userEmail, localBypass = false }) {
   );
 
   const Section = SECTIONS[section];
+  const user = useMemo(() => ({ email: userEmail, role: userRole, localBypass }), [userEmail, userRole, localBypass]);
   const initial = (userEmail || "A").charAt(0).toUpperCase();
 
   return (
@@ -170,14 +186,17 @@ export default function AdminApp({ userEmail, localBypass = false }) {
             <ExternalLink aria-hidden />
             View website
           </a>
-          <div className="adm-user">
+          <button type="button" className="adm-user" onClick={() => goTo("account")} title="Account settings">
             <span className="adm-avatar" aria-hidden>
               {initial}
             </span>
-            <span className="adm-user-email" title={userEmail}>
-              {localBypass ? "Local dev (no sign-in)" : userEmail}
+            <span style={{ minWidth: 0, textAlign: "left" }}>
+              <span className="adm-user-email" title={userEmail}>
+                {localBypass ? "Local dev (no sign-in)" : userEmail}
+              </span>
+              <span className="adm-user-role">{userRole === "owner" ? "Owner" : "Admin"}</span>
             </span>
-          </div>
+          </button>
           {!localBypass ? (
             <button type="button" className="adm-nav-item" onClick={() => signOut({ callbackUrl: "/admin/login" })}>
               <LogOut aria-hidden />
@@ -188,7 +207,7 @@ export default function AdminApp({ userEmail, localBypass = false }) {
       </aside>
 
       <main className="adm-main">
-        <Section Topbar={Topbar} notify={notify} goTo={goTo} />
+        <Section Topbar={Topbar} notify={notify} goTo={goTo} user={user} />
       </main>
 
       <Toasts toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((t) => t.id !== id))} />
